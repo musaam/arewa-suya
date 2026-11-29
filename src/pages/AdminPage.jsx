@@ -149,19 +149,67 @@ function MenuEditor() {
     )
   }
 
+  function addItem(catId) {
+    setDirty(true)
+    setDraft((cats) =>
+      cats.map((cat) =>
+        cat.id !== catId
+          ? cat
+          : {
+              ...cat,
+              items: [
+                ...cat.items,
+                {
+                  id: `item-${Date.now()}`,
+                  name: '',
+                  description: '',
+                  price: 0,
+                  emoji: '🍽️',
+                  image: '/menu-item.jpg',
+                  available: true,
+                  spiceLevel: false,
+                },
+              ],
+            }
+      )
+    )
+  }
+
+  function removeItem(catId, itemId) {
+    if (!window.confirm('Remove this item from the menu?')) return
+    setDirty(true)
+    setDraft((cats) =>
+      cats.map((cat) =>
+        cat.id !== catId ? cat : { ...cat, items: cat.items.filter((i) => i.id !== itemId) }
+      )
+    )
+  }
+
+  function addCategory() {
+    const name = window.prompt('New category name?')?.trim()
+    if (!name) return
+    setDirty(true)
+    setDraft((cats) => [...cats, { id: `cat-${Date.now()}`, name, items: [] }])
+  }
+
   async function save() {
     setSaving(true)
     setMsg('')
+    // Drop blank items (added but never named) and empty categories.
     // Normalize: ensure price is a number and availability is a boolean.
-    const menu = draft.map((cat) => ({
-      ...cat,
-      items: cat.items.map((item) => ({
-        ...item,
-        price: Number(item.price) || 0,
-        available: item.available !== false,
-        spiceLevel: item.spiceLevel === true,
-      })),
-    }))
+    const menu = draft
+      .map((cat) => ({
+        ...cat,
+        items: cat.items
+          .filter((item) => (item.name || '').trim())
+          .map((item) => ({
+            ...item,
+            price: Number(item.price) || 0,
+            available: item.available !== false,
+            spiceLevel: item.spiceLevel === true,
+          })),
+      }))
+      .filter((cat) => cat.items.length > 0)
     try {
       await setDoc(doc(db, 'config', 'app'), { menu }, { merge: true })
       setDirty(false)
@@ -223,6 +271,12 @@ function MenuEditor() {
                 onChange={(e) => updateItem(cat.id, item.id, 'description', e.target.value)}
                 placeholder="Description"
               />
+              <input
+                className="menu-editor-desc"
+                value={item.image || ''}
+                onChange={(e) => updateItem(cat.id, item.id, 'image', e.target.value)}
+                placeholder="Image path, e.g. /kilishi.jpg"
+              />
               <div className="menu-editor-toggles">
                 <label className="menu-editor-avail">
                   <input
@@ -240,11 +294,25 @@ function MenuEditor() {
                   />
                   <span>🌶️ Customer picks spice level</span>
                 </label>
+                <button
+                  type="button"
+                  className="admin-btn-ghost"
+                  onClick={() => removeItem(cat.id, item.id)}
+                >
+                  Remove
+                </button>
               </div>
             </div>
           ))}
+          <button type="button" className="admin-btn-ghost" onClick={() => addItem(cat.id)}>
+            + Add item to {cat.name}
+          </button>
         </div>
       ))}
+
+      <button type="button" className="admin-btn-ghost" onClick={addCategory}>
+        + Add category
+      </button>
 
       <div className="event-panel-foot">
         <button className="admin-btn-primary" onClick={save} disabled={saving || !dirty}>

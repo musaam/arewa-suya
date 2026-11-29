@@ -86,6 +86,20 @@ export const menuCategories = [
     ],
   },
   {
+    id: 'packaged-meats',
+    name: 'Packaged Meats',
+    items: [
+      {
+        id: 'kilishi',
+        name: 'Kilishi',
+        description: 'Spiced dried beef jerky — 350 g bag',
+        price: 20.00,
+        emoji: '🥩',
+        image: '/kilishi.jpg',
+      },
+    ],
+  },
+  {
     id: 'sides-drinks',
     name: 'Sides & Drinks',
     items: [
