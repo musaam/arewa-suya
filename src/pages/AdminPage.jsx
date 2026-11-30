@@ -185,6 +185,18 @@ function MenuEditor() {
     )
   }
 
+  function moveCategory(catId, dir) {
+    setDirty(true)
+    setDraft((cats) => {
+      const i = cats.findIndex((c) => c.id === catId)
+      const j = i + dir
+      if (i < 0 || j < 0 || j >= cats.length) return cats
+      const next = [...cats]
+      ;[next[i], next[j]] = [next[j], next[i]]
+      return next
+    })
+  }
+
   function addCategory() {
     const name = window.prompt('New category name?')?.trim()
     if (!name) return
@@ -242,9 +254,29 @@ function MenuEditor() {
         </button>
       </div>
 
-      {draft.map((cat) => (
+      {draft.map((cat, catIndex) => (
         <div key={cat.id} className="menu-editor-group">
-          <span className="event-items-group-name">{cat.name}</span>
+          <span className="event-items-group-name">
+            {cat.name}{' '}
+            <button
+              type="button"
+              className="admin-btn-ghost"
+              onClick={() => moveCategory(cat.id, -1)}
+              disabled={catIndex === 0}
+              aria-label={`Move ${cat.name} up`}
+            >
+              ↑
+            </button>{' '}
+            <button
+              type="button"
+              className="admin-btn-ghost"
+              onClick={() => moveCategory(cat.id, 1)}
+              disabled={catIndex === draft.length - 1}
+              aria-label={`Move ${cat.name} down`}
+            >
+              ↓
+            </button>
+          </span>
           {cat.items.map((item) => (
             <div key={item.id} className={`menu-editor-item ${item.available === false ? 'unavailable' : ''}`}>
               <div className="menu-editor-row">
