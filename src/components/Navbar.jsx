@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useConfig } from '../context/ConfigContext'
+import { getOpenHolidayDates } from '../data/holiday'
 import './Navbar.css'
 
 export default function Navbar() {
   const { totalItems } = useCart()
+  const { holiday } = useConfig()
+  const showHoliday = getOpenHolidayDates(holiday).length > 0
   const location = useLocation()
   const path = location.pathname
   const [menuOpen, setMenuOpen] = useState(false)
@@ -32,6 +36,11 @@ export default function Navbar() {
           <Link to="/" className={`nav-link ${path === '/' ? 'active' : ''}`}>
             Menu
           </Link>
+          {showHoliday && (
+            <Link to="/holiday" className={`nav-link ${path === '/holiday' ? 'active' : ''}`}>
+              Holiday
+            </Link>
+          )}
           <Link to="/reviews" className={`nav-link ${path === '/reviews' ? 'active' : ''}`}>
             Reviews
           </Link>
@@ -60,6 +69,11 @@ export default function Navbar() {
         <Link to="/" className={`mobile-menu-link ${path === '/' ? 'active' : ''}`} onClick={() => setMenuOpen(false)}>
           Menu
         </Link>
+        {showHoliday && (
+          <Link to="/holiday" className={`mobile-menu-link ${path === '/holiday' ? 'active' : ''}`} onClick={() => setMenuOpen(false)}>
+            Holiday
+          </Link>
+        )}
         <Link to="/reviews" className={`mobile-menu-link ${path === '/reviews' ? 'active' : ''}`} onClick={() => setMenuOpen(false)}>
           Reviews
         </Link>

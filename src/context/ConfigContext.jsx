@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase'
 import { menuCategories as fallbackMenu } from '../data/menu'
+import { buildDefaultHolidayConfig } from '../data/holiday'
 
 const ConfigContext = createContext(null)
 
@@ -21,6 +22,8 @@ export function ConfigProvider({ children }) {
   const [menuCategories, setMenuCategories] = useState(fallbackMenu)
   // "Now serving" order number for events (null when not set).
   const [nowServing, setNowServing] = useState(null)
+  // Holiday ordering config (config/holiday). Falls back to bundled defaults.
+  const [holiday, setHoliday] = useState(() => buildDefaultHolidayConfig())
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -67,8 +70,24 @@ export function ConfigProvider({ children }) {
     return unsub
   }, [])
 
+  useEffect(() => {
+    // Live subscription to the holiday config. Uses the bundled defaults until
+    // the admin saves one.
+    const unsub = onSnapshot(
+      doc(db, 'config', 'holiday'),
+      (snap) => {
+        setHoliday(snap.exists() ? { ...buildDefaultHolidayConfig(), ...snap.data() } : buildDefaultHolidayConfig())
+      },
+      (err) => {
+        console.error('Failed to load holiday config:', err)
+        setHoliday(buildDefaultHolidayConfig())
+      }
+    )
+    return unsub
+  }, [])
+
   return (
-    <ConfigContext.Provider value={{ eventMode, menuCategories, nowServing, loading }}>
+    <ConfigContext.Provider value={{ eventMode, menuCategories, nowServing, holiday, loading }}>
       {children}
     </ConfigContext.Provider>
   )

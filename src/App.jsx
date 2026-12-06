@@ -13,6 +13,7 @@ import OrderConfirmationPage from './pages/OrderConfirmationPage'
 import ReviewPage from './pages/ReviewPage'
 import AdminPage from './pages/AdminPage'
 import ServerPage from './pages/ServerPage'
+import HolidayPage from './pages/HolidayPage'
 
 function AppContent() {
   const [completedOrder, setCompletedOrder] = useState(null)
@@ -92,6 +93,15 @@ function AppContent() {
     }
   }
 
+  // Holiday orders are placed by the placeHolidayOrder Cloud Function, which
+  // saves the order and sends the emails. On success, show the confirmation.
+  function handleHolidayComplete(order) {
+    setCompletedOrder(order)
+    setOrderStatus('saved')
+    navigate('/confirmation')
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+
   return (
     <div className="app">
       <ScrollToTop />
@@ -100,6 +110,7 @@ function AppContent() {
         <Routes>
           <Route path="/" element={<MenuPage />} />
           <Route path="/order" element={<CartPage onCheckout={handleCheckout} />} />
+          <Route path="/holiday" element={<HolidayPage onComplete={handleHolidayComplete} />} />
           <Route path="/reviews" element={<ReviewPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/server" element={<ServerPage />} />

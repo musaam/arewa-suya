@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { doc, setDoc } from 'firebase/firestore'
+import { doc, setDoc, collection, onSnapshot } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useConfig } from '../context/ConfigContext'
 import { menuCategories as fallbackMenu } from '../data/menu'
+import { buildDefaultHolidayConfig, DEFAULT_LIMIT_PER_DAY, formatHolidayDate } from '../data/holiday'
 import {
   LoginForm,
   useAuthUser,
@@ -356,6 +357,275 @@ function MenuEditor() {
   )
 }
 
+function HolidayPanel() {
+  const { holiday } = useConfig()
+  const [draft, setDraft] = useState(holiday)
+  const [dirty, setDirty] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+  // Units booked per date: { [YYYY-MM-DD]: { [itemId]: number } }
+  const [booked, setBooked] = useState({})
+
+  useEffect(() => {
+    if (!dirty) setDraft(holiday)
+  }, [holiday, dirty])
+
+  useEffect(() => {
+    return onSnapshot(
+      collection(db, 'holidayCounts'),
+      (snap) => setBooked(Object.fromEntries(snap.docs.map((d) => [d.id, d.data().counts || {}]))),
+      (err) => console.error('Failed to load holiday counts:', err)
+    )
+  }, [])
+
+  function change(updater) {
+    setDirty(true)
+    setDraft(updater)
+  }
+
+  function updateItem(id, field, value) {
+    change((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, [field]: value } : i)) }))
+  }
+
+  function addItem() {
+    change((d) => ({
+      ...d,
+      items: [
+        ...d.items,
+        {
+          id: `holiday-item-${Date.now()}`,
+          name: '',
+          description: '',
+          price: 0,
+          emoji: '🍽',
+          image: '/menu-item.jpg',
+          spiceLevel: true,
+          available: true,
+          limitPerDay: DEFAULT_LIMIT_PER_DAY,
+        },
+      ],
+    }))
+  }
+
+  function removeItem(id) {
+    if (!window.confirm('Remove this holiday item?')) return
+    change((d) => ({ ...d, items: d.items.filter((i) => i.id !== id) }))
+  }
+
+  function updateGroup(index, field, value) {
+    change((d) => ({
+      ...d,
+      dateGroups: d.dateGroups.map((g, i) => (i === index ? { ...g, [field]: value } : g)),
+    }))
+  }
+
+  async function save() {
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/
+    const dateGroups = draft.dateGroups.map((g) => ({
+      dates: (g.datesText !== undefined ? g.datesText.split(',') : g.dates || [])
+        .map((x) => x.trim())
+        .filter(Boolean),
+      cutoff: (g.cutoff || '').trim(),
+    }))
+    const badDate = dateGroups.some(
+      (g) => !dateRe.test(g.cutoff) || g.dates.length === 0 || g.dates.some((x) => !dateRe.test(x))
+    )
+    if (badDate) {
+      setMsg('Dates must look like 2026-12-24, and every group needs a cutoff date.')
+      return
+    }
+    setSaving(true)
+    setMsg('')
+    const items = draft.items
+      .filter((i) => (i.name || '').trim())
+      .map((i) => ({
+        ...i,
+        price: Number(i.price) || 0,
+        limitPerDay: Math.max(0, Math.floor(Number(i.limitPerDay) || 0)),
+        available: i.available !== false,
+        spiceLevel: i.spiceLevel === true,
+      }))
+    try {
+      await setDoc(doc(db, 'config', 'holiday'), {
+        enabled: draft.enabled !== false,
+        title: draft.title || '',
+        note: draft.note || '',
+        items,
+        dateGroups,
+      })
+      setDirty(false)
+      setMsg('Holiday settings saved.')
+      setTimeout(() => setMsg(''), 2500)
+    } catch (err) {
+      console.error('Failed to save holiday config:', err)
+      setMsg('Save failed — check your access.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const bookedDates = Object.keys(booked).sort()
+
+  return (
+    <section className="menu-editor">
+      <div className="menu-editor-head">
+        <div>
+          <h2>Holiday Orders</h2>
+          <p className="event-panel-status">
+            Items and dates for the /holiday page. The limit is units per item per day.
+          </p>
+        </div>
+        <button
+          className="admin-btn-ghost"
+          onClick={() => { setDraft(buildDefaultHolidayConfig()); setDirty(true); setMsg('Loaded defaults — review, then Save.') }}
+          disabled={saving}
+        >
+          Load defaults
+        </button>
+      </div>
+
+      <label className="menu-editor-avail">
+        <input
+          type="checkbox"
+          checked={draft.enabled !== false}
+          onChange={(e) => change((d) => ({ ...d, enabled: e.target.checked }))}
+        />
+        <span>Holiday ordering is on</span>
+      </label>
+      <input
+        className="menu-editor-desc"
+        value={draft.title || ''}
+        onChange={(e) => change((d) => ({ ...d, title: e.target.value }))}
+        placeholder="Page title"
+      />
+      <input
+        className="menu-editor-desc"
+        value={draft.note || ''}
+        onChange={(e) => change((d) => ({ ...d, note: e.target.value }))}
+        placeholder="Note shown under the title"
+      />
+
+      <div className="menu-editor-group">
+        <span className="event-items-group-name">Dates and booking cutoffs</span>
+        {draft.dateGroups.map((g, index) => (
+          <div key={index} className="menu-editor-item">
+            <input
+              className="menu-editor-desc"
+              value={g.datesText ?? (g.dates || []).join(', ')}
+              onChange={(e) => updateGroup(index, 'datesText', e.target.value)}
+              placeholder="Order dates, comma separated: 2026-12-24, 2026-12-25"
+            />
+            <label className="menu-editor-avail">
+              <span>Last day to book</span>
+              <input
+                type="date"
+                value={g.cutoff || ''}
+                onChange={(e) => updateGroup(index, 'cutoff', e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              className="admin-btn-ghost"
+              onClick={() => change((d) => ({ ...d, dateGroups: d.dateGroups.filter((_, i) => i !== index) }))}
+            >
+              Remove group
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="admin-btn-ghost"
+          onClick={() => change((d) => ({ ...d, dateGroups: [...d.dateGroups, { dates: [], cutoff: '' }] }))}
+        >
+          + Add date group
+        </button>
+      </div>
+
+      <div className="menu-editor-group">
+        <span className="event-items-group-name">Items</span>
+        {draft.items.map((item) => (
+          <div key={item.id} className={`menu-editor-item ${item.available === false ? 'unavailable' : ''}`}>
+            <div className="menu-editor-row">
+              <input
+                className="menu-editor-name"
+                value={item.name}
+                onChange={(e) => updateItem(item.id, 'name', e.target.value)}
+                placeholder="Item name"
+              />
+              <div className="menu-editor-price">
+                <span>$</span>
+                <input
+                  type="number" step="0.01" min="0" value={item.price}
+                  onChange={(e) => updateItem(item.id, 'price', e.target.value)}
+                />
+              </div>
+            </div>
+            <input
+              className="menu-editor-desc"
+              value={item.description || ''}
+              onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+              placeholder="Description"
+            />
+            <input
+              className="menu-editor-desc"
+              value={item.image || ''}
+              onChange={(e) => updateItem(item.id, 'image', e.target.value)}
+              placeholder="Image path, e.g. /holiday-tray.jpg"
+            />
+            <div className="menu-editor-toggles">
+              <label className="menu-editor-avail">
+                <span>Limit per day</span>
+                <input
+                  type="number" min="0" step="1" value={item.limitPerDay ?? 0}
+                  onChange={(e) => updateItem(item.id, 'limitPerDay', e.target.value)}
+                />
+              </label>
+              <label className="menu-editor-avail">
+                <input
+                  type="checkbox" checked={item.available !== false}
+                  onChange={(e) => updateItem(item.id, 'available', e.target.checked)}
+                />
+                <span>Available</span>
+              </label>
+              <label className="menu-editor-avail">
+                <input
+                  type="checkbox" checked={item.spiceLevel === true}
+                  onChange={(e) => updateItem(item.id, 'spiceLevel', e.target.checked)}
+                />
+                <span>🌶 Customer picks spice level</span>
+              </label>
+              <button type="button" className="admin-btn-ghost" onClick={() => removeItem(item.id)}>
+                Remove
+              </button>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="admin-btn-ghost" onClick={addItem}>+ Add holiday item</button>
+      </div>
+
+      <div className="menu-editor-group">
+        <span className="event-items-group-name">Booked so far</span>
+        {bookedDates.length === 0 && <p className="event-panel-status">No holiday orders yet.</p>}
+        {bookedDates.map((date) => (
+          <p key={date} className="event-panel-status">
+            <strong>{formatHolidayDate(date)}:</strong>{' '}
+            {draft.items
+              .map((i) => `${i.name} ${booked[date][i.id] || 0}/${i.limitPerDay ?? 0}`)
+              .join(' · ')}
+          </p>
+        ))}
+      </div>
+
+      <div className="event-panel-foot">
+        <button className="admin-btn-primary" onClick={save} disabled={saving || !dirty}>
+          {saving ? 'Saving…' : 'Save holiday settings'}
+        </button>
+        {msg && <span className="event-saved-msg">{msg}</span>}
+      </div>
+    </section>
+  )
+}
+
 function AdminDashboard({ user }) {
   return (
     <div className="admin-dashboard">
@@ -370,6 +640,7 @@ function AdminDashboard({ user }) {
       </header>
 
       <EventModePanel />
+      <HolidayPanel />
       <MenuEditor />
     </div>
   )

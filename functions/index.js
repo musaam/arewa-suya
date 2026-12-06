@@ -2,6 +2,11 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https')
 const { defineSecret } = require('firebase-functions/params')
 const logger = require('firebase-functions/logger')
 const sgMail = require('@sendgrid/mail')
+const { initializeApp } = require('firebase-admin/app')
+const { getFirestore, FieldValue } = require('firebase-admin/firestore')
+const { buildDefaultHolidayConfig, TIME_SLOTS, SPICE_LEVELS } = require('./holidayDefaults')
+
+initializeApp()
 
 const sendgridApiKey = defineSecret('SENDGRID_API_KEY')
 
@@ -17,6 +22,13 @@ exports.sendOrderEmail = onCall(
       throw new HttpsError('invalid-argument', 'Missing order data')
     }
 
+    return sendOrderEmails(order)
+  }
+)
+
+// Sends the staff notification and the customer confirmation for an order.
+// Throws HttpsError('internal') if the staff notification fails.
+async function sendOrderEmails(order) {
     sgMail.setApiKey(sendgridApiKey.value())
 
     // Build items rows for the email
@@ -48,7 +60,7 @@ exports.sendOrderEmail = onCall(
     const locationValue = isDelivery ? (order.address || '') : (order.pickupAddress || '')
     const orderTypeLabel = isEvent
       ? `${order.eventName || 'Event'} pickup`
-      : (isDelivery ? 'Delivery' : 'Pickup')
+      : `${order.orderType === 'holiday' ? 'Holiday ' : ''}${isDelivery ? 'Delivery' : 'Pickup'}`
 
     const html = `
       <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #4a2a0a;">
@@ -214,5 +226,173 @@ exports.sendOrderEmail = onCall(
       logger.error('SendGrid error', { body: err?.response?.body || err.message })
       throw new HttpsError('internal', 'Failed to send email')
     }
+}
+
+// ── Holiday orders ──
+// Holiday items have a per-item, per-day limit. Orders are placed here (not
+// from the browser) so the limit check and the stock reservation happen in one
+// Firestore transaction. Booked units live in holidayCounts/{YYYY-MM-DD}.counts.
+
+const STORE_TIME_ZONE = 'America/Winnipeg'
+const HOLIDAY_DELIVERY_FEE = 5
+
+function todayInStoreZone() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: STORE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date())
+}
+
+// Plain text only: these values are interpolated into email HTML.
+function cleanText(value, maxLength) {
+  return String(value ?? '').replace(/[<>]/g, '').trim().slice(0, maxLength)
+}
+
+exports.placeHolidayOrder = onCall(
+  { secrets: [sendgridApiKey] },
+  async (request) => {
+    const data = request.data || {}
+    const db = getFirestore()
+
+    // ── Validate input ──
+    const customer = {
+      name: cleanText(data.customer?.name, 100),
+      email: cleanText(data.customer?.email, 200),
+      phone: cleanText(data.customer?.phone, 30),
+    }
+    if (!customer.name) throw new HttpsError('invalid-argument', 'Please enter your name.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
+      throw new HttpsError('invalid-argument', 'Please enter a valid email address.')
+    }
+
+    const deliveryMethod = data.deliveryMethod === 'delivery' ? 'delivery' : 'pickup'
+    const address = deliveryMethod === 'delivery' ? cleanText(data.address, 300) : ''
+    if (deliveryMethod === 'delivery' && !address) {
+      throw new HttpsError('invalid-argument', 'Please enter your delivery address.')
+    }
+
+    const orderDate = String(data.orderDate || '')
+    const orderTime = String(data.orderTime || '')
+    if (!TIME_SLOTS.includes(orderTime)) {
+      throw new HttpsError('invalid-argument', 'Please select a valid time.')
+    }
+
+    if (!Array.isArray(data.items) || data.items.length === 0 || data.items.length > 30) {
+      throw new HttpsError('invalid-argument', 'Please add at least one item.')
+    }
+
+    // ── Load config (live doc, else bundled defaults) ──
+    const defaults = buildDefaultHolidayConfig()
+    const configSnap = await db.doc('config/holiday').get()
+    const config = configSnap.exists ? { ...defaults, ...configSnap.data() } : defaults
+    if (!config.enabled) {
+      throw new HttpsError('failed-precondition', 'Holiday ordering is closed.')
+    }
+
+    // The date must belong to a group whose booking cutoff has not passed.
+    const today = todayInStoreZone()
+    const group = (config.dateGroups || []).find((g) => (g.dates || []).includes(orderDate))
+    if (!group) throw new HttpsError('invalid-argument', 'Please select a valid holiday date.')
+    if (!group.cutoff || today > group.cutoff) {
+      throw new HttpsError('failed-precondition', 'Sorry, booking for that date has closed.')
+    }
+
+    // Price and validate every line from the server-side config.
+    const itemsById = Object.fromEntries((config.items || []).map((i) => [i.id, i]))
+    const requested = {} // total units per item id
+    const orderItems = []
+    for (const line of data.items) {
+      const item = itemsById[line?.id]
+      const quantity = line?.quantity
+      if (!item || item.available === false) {
+        throw new HttpsError('invalid-argument', 'One of the items is no longer available.')
+      }
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+        throw new HttpsError('invalid-argument', 'Invalid item quantity.')
+      }
+      let spiceLevel = ''
+      if (item.spiceLevel) {
+        spiceLevel = String(line.spiceLevel || '')
+        if (!SPICE_LEVELS.includes(spiceLevel)) {
+          throw new HttpsError('invalid-argument', `Please choose a spice level for ${item.name}.`)
+        }
+      }
+      requested[item.id] = (requested[item.id] || 0) + quantity
+      orderItems.push({
+        id: item.id,
+        name: item.name,
+        emoji: item.emoji || '',
+        spiceLevel,
+        price: Number(item.price),
+        quantity,
+        subtotal: Number(item.price) * quantity,
+      })
+    }
+
+    const subtotal = orderItems.reduce((sum, i) => sum + i.subtotal, 0)
+    const deliveryFee = deliveryMethod === 'delivery' ? HOLIDAY_DELIVERY_FEE : 0
+    const order = {
+      customer,
+      orderType: 'holiday',
+      eventName: '',
+      deliveryMethod,
+      deliveryFee,
+      orderDate,
+      orderTime,
+      address,
+      pickupAddress: deliveryMethod === 'pickup' ? '229 Kearney St, Winnipeg, MB' : '',
+      items: orderItems,
+      subtotal,
+      grandTotal: subtotal + deliveryFee,
+    }
+
+    // ── Reserve stock and save the order atomically ──
+    const countsRef = db.doc(`holidayCounts/${orderDate}`)
+    const counterRef = db.doc('counters/orders')
+    const orderRef = db.collection('orders').doc()
+
+    const orderNumber = await db.runTransaction(async (tx) => {
+      const [countsSnap, counterSnap] = await Promise.all([tx.get(countsRef), tx.get(counterRef)])
+      const counts = countsSnap.exists ? (countsSnap.data().counts || {}) : {}
+
+      for (const [itemId, qty] of Object.entries(requested)) {
+        const item = itemsById[itemId]
+        const left = Math.max(0, (Number(item.limitPerDay) || 0) - (counts[itemId] || 0))
+        if (qty > left) {
+          throw new HttpsError(
+            'failed-precondition',
+            left === 0
+              ? `Sorry, ${item.name} is sold out for that date.`
+              : `Sorry, only ${left} of ${item.name} left for that date.`
+          )
+        }
+      }
+
+      const newCounts = { ...counts }
+      for (const [itemId, qty] of Object.entries(requested)) {
+        newCounts[itemId] = (newCounts[itemId] || 0) + qty
+      }
+      const nextNumber = (counterSnap.exists ? counterSnap.data().current : 0) + 1
+
+      tx.set(countsRef, { counts: newCounts, updatedAt: FieldValue.serverTimestamp() })
+      tx.set(counterRef, { current: nextNumber })
+      tx.set(orderRef, {
+        ...order,
+        orderNumber: nextNumber,
+        status: 'active',
+        createdAt: FieldValue.serverTimestamp(),
+      })
+      return nextNumber
+    })
+
+    const savedOrder = { ...order, orderNumber, firestoreId: orderRef.id }
+
+    // The order is saved; an email failure must not fail the request.
+    try {
+      await sendOrderEmails(savedOrder)
+    } catch (err) {
+      logger.error('Holiday order saved but email failed', { orderNumber, message: err.message })
+    }
+
+    return { order: savedOrder }
   }
 )
