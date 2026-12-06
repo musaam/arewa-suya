@@ -61,6 +61,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Units booked per holiday date (doc id = YYYY-MM-DD). Public read so the
+    // holiday page can show what is left. Only the placeHolidayOrder Cloud
+    // Function (Admin SDK, bypasses rules) writes it.
+    match /holidayCounts/{date} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Customer reviews: anyone can read them (shown on the storefront) and
     // anyone can submit one (no auth required). Validate the expected shape and
     // a sensible rating range. Reviews cannot be edited or deleted by the

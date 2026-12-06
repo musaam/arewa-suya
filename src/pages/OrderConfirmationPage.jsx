@@ -87,6 +87,8 @@ export default function OrderConfirmationPage({ order, orderStatus, onOrderAgain
               <span className="order-schedule-label">
                 {order.orderType === 'event'
                   ? `${order.eventName || 'Event'} Pickup`
+                  : order.orderType === 'holiday' && order.deliveryMethod !== 'delivery' ? 'Holiday Pickup'
+                  : order.orderType === 'holiday' ? 'Holiday Delivery'
                   : order.deliveryMethod === 'delivery' ? 'Delivery' : 'Pickup'}
               </span>
             </div>
