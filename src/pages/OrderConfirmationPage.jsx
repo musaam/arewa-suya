@@ -41,7 +41,10 @@ export default function OrderConfirmationPage({ order, orderStatus, onOrderAgain
         <div className="confirmation-icon">✓</div>
         <h1>Order Placed!</h1>
         <p className="confirmation-subtitle">
-          Thanks{order?.customer?.name ? `, ${order.customer.name}` : ''}! We&apos;ll have your order ready shortly.
+          Thanks{order?.customer?.name ? `, ${order.customer.name}` : ''}!{' '}
+          {order?.orderType === 'holiday'
+            ? "We've received your holiday order."
+            : "We'll have your order ready shortly."}
         </p>
 
         <div className="order-number">
