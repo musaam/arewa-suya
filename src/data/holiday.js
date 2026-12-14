@@ -48,6 +48,14 @@ export function getOpenHolidayDates(holiday, now = new Date()) {
   return [...new Set(dates)].sort()
 }
 
+// Every holiday date, including ones whose booking cutoff has passed. On these
+// days we only serve holiday orders, so regular checkout must not offer them.
+// Empty when holiday ordering is switched off.
+export function getHolidayBlockedDates(holiday) {
+  if (!holiday?.enabled) return []
+  return [...new Set((holiday.dateGroups || []).flatMap((g) => g.dates || []))]
+}
+
 export function formatHolidayDate(dateStr, options = { weekday: 'long', month: 'short', day: 'numeric' }) {
   const d = new Date(`${dateStr}T00:00:00`)
   if (isNaN(d.getTime())) return dateStr

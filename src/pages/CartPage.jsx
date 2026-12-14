@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useConfig } from '../context/ConfigContext'
+import { getHolidayBlockedDates } from '../data/holiday'
 import CartItem from '../components/CartItem'
 import './CartPage.css'
 
@@ -32,7 +33,9 @@ export function clearCheckoutDetails() {
 export default function CartPage({ onCheckout }) {
   const navigate = useNavigate()
   const { items, totalPrice, totalItems } = useCart()
-  const { eventMode } = useConfig()
+  const { eventMode, holiday } = useConfig()
+  // Holiday days are served by holiday orders only.
+  const holidayBlockedDates = getHolidayBlockedDates(holiday)
   const isEvent = eventMode.enabled
 
   const saved = loadCheckoutDetails() || {}
@@ -99,6 +102,8 @@ export default function CartPage({ onCheckout }) {
       if (day !== 0 && day !== 6) continue
       // Skip today if we're past the same-day cutoff (1 PM).
       if (isPastSameDayCutoff(d, now)) continue
+      // Holiday days are holiday-orders only.
+      if (holidayBlockedDates.includes(formatDateValue(d))) continue
       dates.push(new Date(d))
     }
     return dates
@@ -162,6 +167,8 @@ export default function CartPage({ onCheckout }) {
     if (!isEvent) {
       if (!orderDate) {
         newErrors.orderDate = 'Please select a date'
+      } else if (holidayBlockedDates.includes(orderDate)) {
+        newErrors.orderDate = 'That day is reserved for holiday orders. Please choose another date.'
       } else {
         // Parse the YYYY-MM-DD value as a local date and re-check the cutoff in
         // case the page was left open past 1 PM with today still selected.

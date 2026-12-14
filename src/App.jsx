@@ -6,6 +6,7 @@ import { db } from './firebase'
 import { CartProvider, useCart } from './context/CartContext'
 import { ConfigProvider } from './context/ConfigContext'
 import Navbar from './components/Navbar'
+import HolidayBanner from './components/HolidayBanner'
 import ScrollToTop from './components/ScrollToTop'
 import MenuPage from './pages/MenuPage'
 import CartPage from './pages/CartPage'
@@ -23,6 +24,9 @@ function AppContent() {
   const location = useLocation()
 
   const hideNavbar = location.pathname === '/confirmation' || location.pathname === '/admin' || location.pathname === '/server'
+
+  // The holiday promo strip is a storefront element; skip it where it would be redundant or in staff views.
+  const showHolidayFooter = !hideNavbar && location.pathname !== '/holiday'
 
   async function handleCheckout(customer, { isEvent, eventName, deliveryMethod, deliveryFee, orderDate, orderTime, address, pickupAddress }) {
     const grandTotal = totalPrice + deliveryFee
@@ -131,6 +135,7 @@ function AppContent() {
           />
         </Routes>
       </main>
+      {showHolidayFooter && <HolidayBanner variant="footer" />}
     </div>
   )
 }

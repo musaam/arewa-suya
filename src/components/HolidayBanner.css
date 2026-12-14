@@ -1,0 +1,156 @@
+.holiday-banner {
+  display: block;
+  max-width: 1100px;
+  margin: 1.5rem auto 0;
+  padding: 2.5rem 1.5rem 2.25rem;
+  background: #7d0013;
+  border-bottom: 6px solid #d9a521;
+  border-radius: var(--radius);
+  color: #ffffff;
+  text-align: center;
+  text-decoration: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.holiday-banner:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}
+
+.holiday-banner-title {
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+}
+
+.holiday-banner-dates {
+  color: #ffd98a;
+  font-size: clamp(1.05rem, 2.5vw, 1.4rem);
+  margin-bottom: 0.6rem;
+}
+
+.holiday-banner-cutoff {
+  font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.holiday-banner-delivery {
+  font-size: clamp(0.95rem, 2vw, 1.15rem);
+  margin-bottom: 1.5rem;
+}
+
+.holiday-banner-cta {
+  display: inline-block;
+  padding: 0.7rem 1.75rem;
+  background: #d9a521;
+  color: #1a0f0a;
+  font-weight: 700;
+  border-radius: 999px;
+}
+
+@media (max-width: 1140px) {
+  .holiday-banner {
+    margin-left: 1rem;
+    margin-right: 1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .holiday-banner {
+    margin-top: 1rem;
+    padding: 1.75rem 1rem 1.5rem;
+  }
+
+  .holiday-banner-title {
+    font-size: 1.6rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .holiday-banner-dates,
+  .holiday-banner-cutoff,
+  .holiday-banner-delivery {
+    overflow-wrap: anywhere;
+  }
+
+  .holiday-banner-delivery {
+    margin-bottom: 1.25rem;
+  }
+
+  /* Full-width, thumb-sized tap target */
+  .holiday-banner-cta {
+    display: block;
+    padding: 0.85rem 1rem;
+  }
+}
+
+/* ── Footer strip: full width, single compact row ── */
+.holiday-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 1.5rem;
+  width: 100%;
+  padding: 0.9rem 1.25rem;
+  background: #7d0013;
+  border-bottom: 4px solid #d9a521;
+  color: #ffffff;
+  text-align: center;
+  text-decoration: none;
+}
+
+.holiday-footer-title {
+  font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.holiday-footer-dates {
+  color: #ffd98a;
+  font-size: 0.95rem;
+}
+
+.holiday-footer-cutoff {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.holiday-footer-cta {
+  padding: 0.4rem 1.1rem;
+  background: #d9a521;
+  color: #1a0f0a;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border-radius: 999px;
+}
+
+.holiday-footer:hover .holiday-footer-cta {
+  background: #e8b73a;
+}
+
+@media (max-width: 480px) {
+  .holiday-footer {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .holiday-footer-title {
+    font-size: 0.95rem;
+  }
+
+  .holiday-footer-dates,
+  .holiday-footer-cutoff {
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .holiday-footer-cta {
+    margin-top: 0.4rem;
+    align-self: stretch;
+  }
+}
