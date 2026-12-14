@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
 import { useConfig } from '../context/ConfigContext'
 import { SPICE_LEVELS, DEFAULT_SPICE_LEVEL } from '../data/menu'
+import HolidayBanner from '../components/HolidayBanner'
 import './MenuPage.css'
 
 export default function MenuPage() {
@@ -107,6 +108,8 @@ export default function MenuPage() {
           </div>
         </div>
       </section>
+
+      <HolidayBanner />
 
       {/* Tagline */}
      {/*  <div className="menu-tagline">
