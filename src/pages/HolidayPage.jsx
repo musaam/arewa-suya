@@ -233,26 +233,26 @@ export default function HolidayPage({ onComplete }) {
                     {!soldOut && left !== null && left <= LOW_STOCK_THRESHOLD && (
                       <span className="holiday-badge low">Only {left} left</span>
                     )}
-                    {item.spiceLevel && !soldOut && (
-                      <div className="spice-selector" role="radiogroup" aria-label={`Spice level for ${item.name}`}>
-                        <span className="spice-selector-label">🌶 Spice level</span>
-                        <div className="spice-options">
-                          {SPICE_LEVELS.map((level) => (
-                            <button
-                              key={level}
-                              type="button"
-                              role="radio"
-                              aria-checked={selectedSpice(item) === level}
-                              className={`spice-option ${selectedSpice(item) === level ? 'selected' : ''}`}
-                              onClick={() => setSpiceByItem((p) => ({ ...p, [item.id]: level }))}
-                            >
-                              {level}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
                   </div>
+                  {item.spiceLevel && !soldOut && (
+                    <div className="spice-selector" role="radiogroup" aria-label={`Spice level for ${item.name}`}>
+                      <span className="spice-selector-label">🌶 Spice level</span>
+                      <div className="spice-options">
+                        {SPICE_LEVELS.map((level) => (
+                          <button
+                            key={level}
+                            type="button"
+                            role="radio"
+                            aria-checked={selectedSpice(item) === level}
+                            className={`spice-option ${selectedSpice(item) === level ? 'selected' : ''}`}
+                            onClick={() => setSpiceByItem((p) => ({ ...p, [item.id]: level }))}
+                          >
+                            {level}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="holiday-card-action">
                     <span className="menu-item-price">${Number(item.price).toFixed(2)}</span>
                     <button
