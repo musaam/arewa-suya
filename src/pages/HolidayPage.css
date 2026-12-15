@@ -54,9 +54,13 @@
 }
 
 .holiday-card {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'img body action'
+    '.   spice spice';
+  gap: 0.75rem 1rem;
+  align-items: start;
   padding-bottom: 1rem;
   border-bottom: 1px solid #f0f0f0;
 }
@@ -76,18 +80,23 @@
   object-fit: cover;
   border-radius: 10px;
   border: 1px solid #e5e5e5;
-  flex-shrink: 0;
+  grid-area: img;
 }
 
 .holiday-card-body {
-  flex: 1;
+  grid-area: body;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
   min-width: 0;
 }
 
+.holiday-card .spice-selector {
+  grid-area: spice;
+}
+
 .holiday-card-action {
+  grid-area: action;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -147,12 +156,39 @@
 }
 
 @media (max-width: 520px) {
+  .holiday-page {
+    padding: 1.25rem 1rem;
+  }
+  .holiday-section {
+    padding: 1.1rem;
+  }
   .holiday-card {
-    flex-wrap: wrap;
+    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-areas:
+      'img body'
+      'spice spice'
+      'action action';
   }
   .holiday-card-img {
     width: 72px;
     height: 72px;
+  }
+  /* Spice picker spans the full card width, buttons share it equally */
+  .holiday-card .spice-selector {
+    width: 100%;
+    padding: 0.6rem;
+  }
+  .holiday-card .spice-selector-label {
+    flex-basis: 100%;
+  }
+  .holiday-card .spice-options {
+    width: 100%;
+  }
+  .holiday-card .spice-option {
+    flex: 1 1 0;
+    text-align: center;
+    padding: 0.55rem 0.35rem;
+    font-size: 0.75rem;
   }
   .holiday-card-action {
     flex-direction: row;
